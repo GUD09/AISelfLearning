@@ -39,6 +39,8 @@ python -m weblearner evaluate eval/questions.jsonl --k 5
 
 The database is created at `data/knowledge.sqlite3` on first use. You can set `WEBLEARNER_DB` to use another path.
 
+For a beginner-friendly walkthrough, see [`docs/getting-started.md`](docs/getting-started.md).
+
 ## Safety and limits
 
 - Only public HTTP(S) URLs are accepted; localhost and private network addresses are blocked.
