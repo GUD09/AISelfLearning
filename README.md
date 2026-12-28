@@ -44,6 +44,7 @@ For a beginner-friendly walkthrough, see [`docs/getting-started.md`](docs/gettin
 ## Safety and limits
 
 - Only public HTTP(S) URLs are accepted; localhost and private network addresses are blocked.
+- Redirect targets are checked before following them, so a public page cannot silently redirect ingestion to a private network URL.
 - Page downloads have a size limit and timeout.
 - Search results and page text are untrusted data. The prototype stores them as evidence and does not execute page instructions.
 - Search providers and sites can change their HTML, block automated requests, or require JavaScript. The initial HTML-only fetcher will not handle every site.

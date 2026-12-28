@@ -9,6 +9,7 @@ import sqlite3
 import urllib.error
 import urllib.parse
 import urllib.request
+from urllib.request import HTTPRedirectHandler, build_opener
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
@@ -67,6 +68,14 @@ class TextExtractor(HTMLParser):
                 self.parts.append(clean)
 
 
+class PublicRedirectHandler(HTTPRedirectHandler):
+    """Reject redirects to local or private hosts before following them."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _validate_public_url(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -90,7 +99,7 @@ def fetch_page(url: str) -> Page:
     safe_url = _validate_public_url(url)
     request = urllib.request.Request(safe_url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with build_opener(PublicRedirectHandler()).open(request, timeout=TIMEOUT) as response:
             content_type = response.headers.get_content_type()
             if content_type not in {"text/html", "application/xhtml+xml"}:
                 raise ValueError(f"Expected an HTML page, got {content_type}.")
@@ -118,7 +127,7 @@ def search_web(query: str, limit: int = 8) -> list[tuple[str, str, str]]:
         headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with build_opener(PublicRedirectHandler()).open(request, timeout=TIMEOUT) as response:
             body = response.read(MAX_BYTES).decode("utf-8", errors="replace")
     except urllib.error.URLError as exc:
         raise ValueError(f"Search request failed: {exc.reason}") from exc
