@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from .core import approved_domains, connect, evaluate_retrieval, fetch_page, feedback_summary, is_approved, record_feedback, retrieve, save_page, search_web
+from .core import approved_domains, connect, evaluate_retrieval, fetch_page, feedback_summary, is_approved, record_feedback, remove_source, retrieve, save_page, search_web
 
 
 def parser() -> argparse.ArgumentParser:
@@ -28,6 +28,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("usefulness", type=int)
     s.add_argument("note", nargs="*", help="optional short explanation")
     sub.add_parser("feedback-summary", help="summarize source usefulness ratings")
+    s = sub.add_parser("remove-source", help="remove a saved source and its feedback from the local database")
+    s.add_argument("source_id", type=int)
     s = sub.add_parser("evaluate", help="measure retrieval against labeled questions and relevant URLs")
     s.add_argument("dataset", nargs="?", default="eval/questions.jsonl")
     s.add_argument("--k", type=int, default=5, help="number of top results to score")
@@ -94,6 +96,9 @@ def main() -> int:
                 print("No feedback yet. Rate a source with: python -m weblearner feedback SOURCE_ID 1-5 [note]")
             for source_id, title, count, average, highest in rows:
                 print(f"#{source_id}  {title}\n    average {average}/5 from {count} rating(s); highest {highest}/5")
+        elif args.command == "remove-source":
+            remove_source(args.source_id, db)
+            print(f"Removed source #{args.source_id} and its local feedback.")
         elif args.command == "evaluate":
             metrics = evaluate_retrieval(args.dataset, db, args.k)
             print(f"Questions scored: {metrics['questions']}")

@@ -247,6 +247,15 @@ def record_feedback(source_id: int, usefulness: int, note: str, db: sqlite3.Conn
     db.commit()
 
 
+def remove_source(source_id: int, db: sqlite3.Connection) -> None:
+    exists = db.execute("SELECT 1 FROM sources WHERE id=?", (source_id,)).fetchone()
+    if not exists:
+        raise ValueError(f"No saved source has ID {source_id}.")
+    with db:
+        db.execute("DELETE FROM feedback WHERE source_id=?", (source_id,))
+        db.execute("DELETE FROM sources WHERE id=?", (source_id,))
+
+
 def feedback_summary(db: sqlite3.Connection) -> list[tuple[int, str, int, float, int]]:
     return db.execute("""SELECT s.id,s.title,COUNT(f.id),ROUND(AVG(f.usefulness),2),MAX(f.usefulness)
         FROM sources s JOIN feedback f ON f.source_id=s.id

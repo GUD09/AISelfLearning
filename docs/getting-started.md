@@ -33,6 +33,12 @@ Open PowerShell in the repository folder, `C:\AIWorkspace\AISelfLearning`.
    python -m weblearner feedback-summary
    ```
 
+To remove a saved page and its ratings from the local database, use its source ID:
+
+```powershell
+python -m weblearner remove-source 1
+```
+
 To use approved-domain mode, approve a website first, then search or ingest in that mode:
 
 ```powershell
