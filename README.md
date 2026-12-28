@@ -10,6 +10,7 @@ A local-first AI and software engineering research assistant. Version 1 will sup
 - Fetch a selected public HTTP(S) article and extract readable text.
 - Save page metadata and extracted passages in a local SQLite database.
 - Retrieve relevant passages with a transparent keyword scoring method and form a cited, extractive answer.
+- Record source usefulness ratings and review a summary to guide later retrieval improvements.
 - Keep a seven-day development journal in [`docs/web-learning-development-log.docx`](docs/web-learning-development-log.docx).
 
 This prototype does not update model weights. Its first learning loop is retrieval-based: it adds source-backed information to a local knowledge store. Any future changes to prompts, retrieval code, or model settings should be evaluated against a fixed question set before adoption.
@@ -31,6 +32,8 @@ python -m weblearner search --mode approved "python tutorial"
 python -m weblearner add --mode approved https://docs.python.org/3/tutorial/
 python -m weblearner ask "What does my saved material say about this topic?"
 python -m weblearner sources
+python -m weblearner feedback 1 5 "clear and directly relevant"
+python -m weblearner feedback-summary
 ```
 
 The database is created at `data/knowledge.sqlite3` on first use. You can set `WEBLEARNER_DB` to use another path.
@@ -43,6 +46,7 @@ The database is created at `data/knowledge.sqlite3` on first use. You can set `W
 - Search providers and sites can change their HTML, block automated requests, or require JavaScript. The initial HTML-only fetcher will not handle every site.
 - Keyword retrieval is deliberately simple. It is a working baseline, not a trained language model.
 - The approved-domain list controls pages ingested in approved mode; open mode remains available by design.
+- Feedback is stored for evaluation only; it does not automatically modify the ranking or model.
 
 ## Project structure
 

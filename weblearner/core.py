@@ -181,6 +181,11 @@ def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
         fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, body TEXT NOT NULL, essence TEXT NOT NULL
     )""")
     db.execute("CREATE TABLE IF NOT EXISTS approved_domains (domain TEXT PRIMARY KEY)")
+    db.execute("""CREATE TABLE IF NOT EXISTS feedback (
+        id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES sources(id),
+        usefulness INTEGER NOT NULL CHECK(usefulness BETWEEN 1 AND 5),
+        note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""")
     columns = {row[1] for row in db.execute("PRAGMA table_info(sources)")}
     if "source_mode" not in columns:
         db.execute("ALTER TABLE sources ADD COLUMN source_mode TEXT NOT NULL DEFAULT 'open'")
@@ -220,4 +225,20 @@ def retrieve(question: str, db: sqlite3.Connection, limit: int = 5) -> list[tupl
             score = overlap / max(1, len(qterms)) + overlap / max(1, len(terms))
             ranked.append((source_id, title, url, essence, score))
     return sorted(ranked, key=lambda row: row[4], reverse=True)[:limit]
+
+
+def record_feedback(source_id: int, usefulness: int, note: str, db: sqlite3.Connection) -> None:
+    exists = db.execute("SELECT 1 FROM sources WHERE id=?", (source_id,)).fetchone()
+    if not exists:
+        raise ValueError(f"No saved source has ID {source_id}.")
+    if usefulness < 1 or usefulness > 5:
+        raise ValueError("Usefulness must be a whole number from 1 to 5.")
+    db.execute("INSERT INTO feedback(source_id,usefulness,note) VALUES(?,?,?)", (source_id, usefulness, note))
+    db.commit()
+
+
+def feedback_summary(db: sqlite3.Connection) -> list[tuple[int, str, int, float, int]]:
+    return db.execute("""SELECT s.id,s.title,COUNT(f.id),ROUND(AVG(f.usefulness),2),MAX(f.usefulness)
+        FROM sources s JOIN feedback f ON f.source_id=s.id
+        GROUP BY s.id,s.title ORDER BY AVG(f.usefulness) DESC,COUNT(f.id) DESC""").fetchall()
 

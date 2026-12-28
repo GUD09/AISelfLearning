@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from .core import approved_domains, connect, fetch_page, is_approved, retrieve, save_page, search_web
+from .core import approved_domains, connect, fetch_page, feedback_summary, is_approved, record_feedback, retrieve, save_page, search_web
 
 
 def parser() -> argparse.ArgumentParser:
@@ -23,6 +23,11 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("question", nargs="+")
     s = sub.add_parser("sources", help="list saved sources")
     s.add_argument("--limit", type=int, default=30)
+    s = sub.add_parser("feedback", help="rate a saved source's usefulness from 1 to 5")
+    s.add_argument("source_id", type=int)
+    s.add_argument("usefulness", type=int)
+    s.add_argument("note", nargs="*", help="optional short explanation")
+    sub.add_parser("feedback-summary", help="summarize source usefulness ratings")
     return p
 
 
@@ -70,13 +75,22 @@ def main() -> int:
                 return 0
             print("Answer from saved sources (extractive baseline; verify against the cited pages):\n")
             for index, (source_id, title, url, essence, score) in enumerate(hits, 1):
-                print(f"[{index}] {title}\n{essence}\nSource: {url}\n")
+                print(f"[source #{source_id}] {title}\n{essence}\nSource: {url}\n")
         elif args.command == "sources":
             rows = db.execute("SELECT id,title,url,fetched_at,source_mode FROM sources ORDER BY fetched_at DESC LIMIT ?", (args.limit,)).fetchall()
             if not rows:
                 print("No saved sources yet.")
             for source_id, title, url, fetched_at, mode in rows:
                 print(f"#{source_id}  {title}\n    {url}  ({fetched_at}; {mode} mode)")
+        elif args.command == "feedback":
+            record_feedback(args.source_id, args.usefulness, " ".join(args.note), db)
+            print(f"Recorded usefulness rating {args.usefulness}/5 for source #{args.source_id}.")
+        elif args.command == "feedback-summary":
+            rows = feedback_summary(db)
+            if not rows:
+                print("No feedback yet. Rate a source with: python -m weblearner feedback SOURCE_ID 1-5 [note]")
+            for source_id, title, count, average, highest in rows:
+                print(f"#{source_id}  {title}\n    average {average}/5 from {count} rating(s); highest {highest}/5")
     except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
