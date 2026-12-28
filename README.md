@@ -34,6 +34,7 @@ python -m weblearner ask "What does my saved material say about this topic?"
 python -m weblearner sources
 python -m weblearner feedback 1 5 "clear and directly relevant"
 python -m weblearner feedback-summary
+python -m weblearner evaluate eval/questions.jsonl --k 5
 ```
 
 The database is created at `data/knowledge.sqlite3` on first use. You can set `WEBLEARNER_DB` to use another path.
@@ -47,6 +48,7 @@ The database is created at `data/knowledge.sqlite3` on first use. You can set `W
 - Keyword retrieval is deliberately simple. It is a working baseline, not a trained language model.
 - The approved-domain list controls pages ingested in approved mode; open mode remains available by design.
 - Feedback is stored for evaluation only; it does not automatically modify the ranking or model.
+- Retrieval evaluation needs a manually labeled JSONL file and saved source pages; no benchmark score is claimed until those are supplied.
 
 ## Project structure
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import ipaddress
+import json
 import re
 import socket
 import sqlite3
@@ -241,4 +242,40 @@ def feedback_summary(db: sqlite3.Connection) -> list[tuple[int, str, int, float,
     return db.execute("""SELECT s.id,s.title,COUNT(f.id),ROUND(AVG(f.usefulness),2),MAX(f.usefulness)
         FROM sources s JOIN feedback f ON f.source_id=s.id
         GROUP BY s.id,s.title ORDER BY AVG(f.usefulness) DESC,COUNT(f.id) DESC""").fetchall()
+
+
+def evaluate_retrieval(dataset_path: str | Path, db: sqlite3.Connection, k: int = 5) -> dict[str, float | int]:
+    """Measure retrieval against manually labeled relevant source URLs in JSONL."""
+    if k < 1:
+        raise ValueError("k must be at least 1.")
+    path = Path(dataset_path)
+    if not path.is_file():
+        raise ValueError(f"Evaluation file not found: {path}")
+    evaluated = 0
+    hits = 0
+    reciprocal_rank_total = 0.0
+    for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            item = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON on evaluation line {line_number}: {exc.msg}") from exc
+        query = item.get("question") if isinstance(item, dict) else None
+        relevant = item.get("relevant_urls") if isinstance(item, dict) else None
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError(f"Line {line_number} needs a non-empty question string.")
+        if not isinstance(relevant, list) or not relevant or not all(isinstance(url, str) for url in relevant):
+            raise ValueError(f"Line {line_number} needs a non-empty relevant_urls list.")
+        relevant_set = {url.rstrip("/") for url in relevant}
+        ranked = retrieve(query, db, limit=k)
+        ranked_urls = [row[2].rstrip("/") for row in ranked]
+        positions = [idx for idx, url in enumerate(ranked_urls, 1) if url in relevant_set]
+        evaluated += 1
+        if positions:
+            hits += 1
+            reciprocal_rank_total += 1 / positions[0]
+    if evaluated == 0:
+        raise ValueError(f"Evaluation file is empty: {path}")
+    return {"questions": evaluated, "recall_at_k": hits / evaluated, "mrr_at_k": reciprocal_rank_total / evaluated, "k": k}
 
