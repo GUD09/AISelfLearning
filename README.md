@@ -43,6 +43,7 @@ The database is created at `data/knowledge.sqlite3` on first use. You can set `W
 
 For a beginner-friendly walkthrough, see [`docs/getting-started.md`](docs/getting-started.md).
 The current scope and completion checklist are in [`docs/version-1-plan.md`](docs/version-1-plan.md).
+Use [`docs/review-checklist.md`](docs/review-checklist.md) to guide your first review.
 
 ## Safety and limits
 
