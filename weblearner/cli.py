@@ -57,9 +57,10 @@ def main() -> int:
             for index, (title, url, snippet) in enumerate(results, 1):
                 print(f"{index}. {title}\n   {url}\n   {snippet}\n")
         elif args.command == "add":
-            page = fetch_page(args.url)
-            if args.mode == "approved" and not is_approved(page.url, approved_domains(db)):
+            domains = approved_domains(db) if args.mode == "approved" else None
+            if domains is not None and not is_approved(args.url, domains):
                 raise ValueError("This URL is outside your approved domains. Use open mode or approve its domain.")
+            page = fetch_page(args.url, domains)
             source_id, _ = save_page(page, db, args.mode)
             row = db.execute("SELECT essence FROM sources WHERE id=?", (source_id,)).fetchone()
             print(f"Saved #{source_id}: {page.title}\n{page.url}\n\nExtracted essence:\n{row[0]}")

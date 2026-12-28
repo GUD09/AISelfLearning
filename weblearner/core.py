@@ -71,8 +71,14 @@ class TextExtractor(HTMLParser):
 class PublicRedirectHandler(HTTPRedirectHandler):
     """Reject redirects to local or private hosts before following them."""
 
+    def __init__(self, allowed_domains: list[str] | None = None):
+        super().__init__()
+        self.allowed_domains = allowed_domains
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         _validate_public_url(newurl)
+        if self.allowed_domains is not None and not is_approved(newurl, self.allowed_domains):
+            raise ValueError("A redirect left the approved-domain list.")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -95,16 +101,20 @@ def _validate_public_url(url: str) -> str:
     return urllib.parse.urlunparse(parsed._replace(fragment=""))
 
 
-def fetch_page(url: str) -> Page:
+def fetch_page(url: str, allowed_domains: list[str] | None = None) -> Page:
     safe_url = _validate_public_url(url)
+    if allowed_domains is not None and not is_approved(safe_url, allowed_domains):
+        raise ValueError("This URL is outside your approved domains.")
     request = urllib.request.Request(safe_url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
     try:
-        with build_opener(PublicRedirectHandler()).open(request, timeout=TIMEOUT) as response:
+        with build_opener(PublicRedirectHandler(allowed_domains)).open(request, timeout=TIMEOUT) as response:
             content_type = response.headers.get_content_type()
             if content_type not in {"text/html", "application/xhtml+xml"}:
                 raise ValueError(f"Expected an HTML page, got {content_type}.")
             body = response.read(MAX_BYTES + 1)
             final_url = _validate_public_url(response.geturl())
+            if allowed_domains is not None and not is_approved(final_url, allowed_domains):
+                raise ValueError("The final page URL is outside your approved domains.")
             charset = response.headers.get_content_charset() or "utf-8"
     except urllib.error.URLError as exc:
         raise ValueError(f"Could not fetch page: {exc.reason}") from exc
