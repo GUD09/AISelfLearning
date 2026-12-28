@@ -30,6 +30,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("feedback-summary", help="summarize source usefulness ratings")
     s = sub.add_parser("remove-source", help="remove a saved source and its feedback from the local database")
     s.add_argument("source_id", type=int)
+    sub.add_parser("status", help="show how many sources and ratings are stored locally")
     s = sub.add_parser("evaluate", help="measure retrieval against labeled questions and relevant URLs")
     s.add_argument("dataset", nargs="?", default="eval/questions.jsonl")
     s.add_argument("--k", type=int, default=5, help="number of top results to score")
@@ -99,6 +100,15 @@ def main() -> int:
         elif args.command == "remove-source":
             remove_source(args.source_id, db)
             print(f"Removed source #{args.source_id} and its local feedback.")
+        elif args.command == "status":
+            total = db.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+            by_mode = db.execute("SELECT source_mode,COUNT(*) FROM sources GROUP BY source_mode ORDER BY source_mode").fetchall()
+            ratings = db.execute("SELECT COUNT(*),ROUND(AVG(usefulness),2) FROM feedback").fetchone()
+            print(f"Saved sources: {total}")
+            for mode, count in by_mode:
+                print(f"  {mode} mode: {count}")
+            print(f"Approved domains: {len(approved_domains(db))}")
+            print(f"Feedback ratings: {ratings[0]}; average usefulness: {ratings[1] if ratings[1] is not None else 'not rated'}")
         elif args.command == "evaluate":
             metrics = evaluate_retrieval(args.dataset, db, args.k)
             print(f"Questions scored: {metrics['questions']}")

@@ -35,6 +35,7 @@ python -m weblearner sources
 python -m weblearner feedback 1 5 "clear and directly relevant"
 python -m weblearner feedback-summary
 python -m weblearner remove-source 1
+python -m weblearner status
 python -m weblearner evaluate eval/questions.jsonl --k 5
 ```
 

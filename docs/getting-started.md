@@ -39,6 +39,12 @@ To remove a saved page and its ratings from the local database, use its source I
 python -m weblearner remove-source 1
 ```
 
+To see the local collection counts at any time:
+
+```powershell
+python -m weblearner status
+```
+
 To use approved-domain mode, approve a website first, then search or ingest in that mode:
 
 ```powershell
