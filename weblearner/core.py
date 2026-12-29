@@ -272,6 +272,12 @@ def feedback_summary(db: sqlite3.Connection) -> list[tuple[int, str, int, float,
         GROUP BY s.id,s.title ORDER BY AVG(f.usefulness) DESC,COUNT(f.id) DESC""").fetchall()
 
 
+def feedback_entries(db: sqlite3.Connection, limit: int = 30) -> list[tuple[int, str, int, str, str]]:
+    return db.execute("""SELECT s.id,s.title,f.usefulness,f.note,f.created_at
+        FROM feedback f JOIN sources s ON s.id=f.source_id
+        ORDER BY f.created_at DESC,f.id DESC LIMIT ?""", (limit,)).fetchall()
+
+
 def evaluate_retrieval(dataset_path: str | Path, db: sqlite3.Connection, k: int = 5) -> dict[str, float | int]:
     """Measure retrieval against manually labeled relevant source URLs in JSONL."""
     if k < 1:

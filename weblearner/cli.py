@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from .core import approved_domains, connect, evaluate_retrieval, fetch_page, feedback_summary, is_approved, record_feedback, remove_source, retrieve, save_page, search_web
+from .core import approved_domains, connect, evaluate_retrieval, fetch_page, feedback_entries, feedback_summary, is_approved, record_feedback, remove_source, retrieve, save_page, search_web
 
 
 def parser() -> argparse.ArgumentParser:
@@ -28,6 +28,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("usefulness", type=int)
     s.add_argument("note", nargs="*", help="optional short explanation")
     sub.add_parser("feedback-summary", help="summarize source usefulness ratings")
+    s = sub.add_parser("feedback-list", help="show individual source ratings and notes")
+    s.add_argument("--limit", type=int, default=30)
     s = sub.add_parser("remove-source", help="remove a saved source and its feedback from the local database")
     s.add_argument("source_id", type=int)
     sub.add_parser("status", help="show how many sources and ratings are stored locally")
@@ -98,6 +100,12 @@ def main() -> int:
                 print("No feedback yet. Rate a source with: python -m weblearner feedback SOURCE_ID 1-5 [note]")
             for source_id, title, count, average, highest in rows:
                 print(f"#{source_id}  {title}\n    average {average}/5 from {count} rating(s); highest {highest}/5")
+        elif args.command == "feedback-list":
+            rows = feedback_entries(db, args.limit)
+            if not rows:
+                print("No feedback recorded yet.")
+            for source_id, title, usefulness, note, created_at in rows:
+                print(f"{created_at}  source #{source_id}  {usefulness}/5  {title}\n    {note or '(no note)'}")
         elif args.command == "remove-source":
             remove_source(args.source_id, db)
             print(f"Removed source #{args.source_id} and its local feedback.")

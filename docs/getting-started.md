@@ -31,6 +31,7 @@ Open PowerShell in the repository folder, `C:\AIWorkspace\AISelfLearning`.
    ```powershell
    python -m weblearner feedback 1 4 "Relevant, but it missed the evaluation details"
    python -m weblearner feedback-summary
+   python -m weblearner feedback-list
    ```
 
 To remove a saved page and its ratings from the local database, use its source ID:
