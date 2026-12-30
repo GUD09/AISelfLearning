@@ -22,6 +22,14 @@ This prototype does not update model weights. Its first learning loop is retriev
 
 No third-party packages or API keys are required for this first version.
 
+## Run the offline checks
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+These checks cover result parsing, domain matching, retrieval, feedback, evaluation metrics, and source removal. They do not test live search-provider availability.
+
 ## Run
 
 ```powershell
