@@ -4,7 +4,7 @@ A local-first AI and software engineering research assistant. Version 1 will sup
 
 ## Current scope
 
-- Search the web with DuckDuckGo's HTML results page.
+- Search the web with DuckDuckGo Lite's public HTML results page.
 - Search and ingest in open mode or approved-domain mode.
 - Manage the approved-domain list locally.
 - Fetch a selected public HTTP(S) article and extract readable text.

@@ -68,6 +68,53 @@ class TextExtractor(HTMLParser):
                 self.parts.append(clean)
 
 
+class SearchResultsParser(HTMLParser):
+    """Read DuckDuckGo result anchors and snippets independent of attribute order."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.links: list[tuple[str, str]] = []
+        self.snippets: list[str] = []
+        self._link_url: str | None = None
+        self._link_text: list[str] = []
+        self._snippet_tag: str | None = None
+        self._snippet_stack: list[str] = []
+        self._snippet_text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        classes = set((values.get("class") or "").split())
+        if tag == "a" and classes.intersection({"result__a", "result-link"}):
+            self._link_url = values.get("href") or ""
+            self._link_text = []
+        if self._snippet_tag is None and classes.intersection({"result__snippet", "result-snippet"}):
+            self._snippet_tag = tag
+            self._snippet_stack = [tag]
+            self._snippet_text = []
+        elif self._snippet_tag is not None:
+            if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}:
+                self._snippet_stack.append(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._link_url is not None:
+            self.links.append((self._link_url, " ".join(" ".join(self._link_text).split())))
+            self._link_url = None
+            self._link_text = []
+        if self._snippet_tag is not None:
+            if tag in self._snippet_stack:
+                del self._snippet_stack[len(self._snippet_stack) - 1 - self._snippet_stack[::-1].index(tag):]
+            if not self._snippet_stack:
+                self.snippets.append(" ".join(" ".join(self._snippet_text).split()))
+                self._snippet_tag = None
+                self._snippet_text = []
+
+    def handle_data(self, data: str) -> None:
+        if self._link_url is not None:
+            self._link_text.append(data)
+        if self._snippet_tag is not None:
+            self._snippet_text.append(data)
+
+
 class PublicRedirectHandler(HTTPRedirectHandler):
     """Reject redirects to local or private hosts before following them."""
 
@@ -133,30 +180,28 @@ def fetch_page(url: str, allowed_domains: list[str] | None = None) -> Page:
 def search_web(query: str, limit: int = 8) -> list[tuple[str, str, str]]:
     params = urllib.parse.urlencode({"q": query})
     request = urllib.request.Request(
-        "https://html.duckduckgo.com/html/?" + params,
+        "https://lite.duckduckgo.com/lite/?" + params,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
     )
     try:
         with build_opener(PublicRedirectHandler()).open(request, timeout=TIMEOUT) as response:
             body = response.read(MAX_BYTES).decode("utf-8", errors="replace")
+            if response.status == 202:
+                raise ValueError("The search provider returned an automated-access challenge. Try again later.")
     except urllib.error.URLError as exc:
         raise ValueError(f"Search request failed: {exc.reason}") from exc
-    # Parse only result links and nearby snippets from the provider's public HTML response.
-    pattern = re.compile(
-        r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>(.*?)(?=<div class="result|$)',
-        re.I | re.S,
-    )
+    parser = SearchResultsParser()
+    parser.feed(body)
     results: list[tuple[str, str, str]] = []
-    for match in pattern.finditer(body):
-        url = html.unescape(match.group(1))
-        title = re.sub(r"<[^>]+>", "", match.group(2))
-        rest = match.group(3)
-        snippet_match = re.search(r'class="result__snippet"[^>]*>(.*?)</(?:a|td|div)', rest, re.I | re.S)
-        snippet = re.sub(r"<[^>]+>", "", snippet_match.group(1)) if snippet_match else ""
+    for index, (href, title) in enumerate(parser.links):
+        url = html.unescape(href)
+        snippet = parser.snippets[index] if index < len(parser.snippets) else ""
         url = urllib.parse.unquote(url)
         if "uddg=" in url:
             query_part = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
             url = query_part.get("uddg", [url])[0]
+        if url.startswith("//"):
+            url = "https:" + url
         try:
             url = _validate_public_url(url)
         except ValueError:
