@@ -23,6 +23,7 @@ STOPWORDS = {
     "our", "out", "should", "some", "such", "than", "that", "their", "them", "then", "there", "these",
     "they", "this", "those", "through", "under", "using", "was", "were", "what", "when", "where", "which",
     "while", "will", "with", "would", "you", "your", "the", "for", "are", "not", "all", "any", "has", "had",
+    "a", "an", "as", "at", "be", "by", "do", "in", "is", "it", "of", "on", "or", "to",
 }
 
 
@@ -44,19 +45,19 @@ class TextExtractor(HTMLParser):
         self._skip_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside"}:
+        if tag in {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside", "pre", "dl", "h1", "h2", "h3", "h4", "h5", "h6"}:
             self._skip_depth += 1
         elif tag == "title":
             self._in_title = True
-        elif tag in {"p", "h1", "h2", "h3", "li", "blockquote", "article", "section", "br"} and not self._skip_depth:
+        elif tag in {"p", "h1", "h2", "h3", "li", "blockquote", "article", "section", "div", "dl", "dt", "dd", "ul", "ol", "table", "tr", "td", "th", "br"} and not self._skip_depth:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside"} and self._skip_depth:
+        if tag in {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside", "pre", "dl", "h1", "h2", "h3", "h4", "h5", "h6"} and self._skip_depth:
             self._skip_depth -= 1
         if tag == "title":
             self._in_title = False
-        if tag in {"p", "h1", "h2", "h3", "li", "blockquote", "article", "section"} and not self._skip_depth:
+        if tag in {"p", "h1", "h2", "h3", "li", "blockquote", "article", "section", "div", "dl", "dt", "dd", "ul", "ol", "table", "tr", "td", "th"} and not self._skip_depth:
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
@@ -217,7 +218,8 @@ def _terms(text: str) -> set[str]:
 
 
 def extract_essence(text: str, max_sentences: int = 5) -> str:
-    sentences = [" ".join(s.split()) for s in re.split(r"(?<=[.!?])\s+|\n+", text) if len(s.strip()) > 45]
+    normalized = re.sub(r"\s+", " ", text).strip()
+    sentences = [" ".join(s.split()) for s in re.split(r"(?<=[.!?])\s+", normalized) if len(s.strip()) > 45]
     if not sentences:
         return text[:900]
     frequencies: dict[str, int] = {}
@@ -281,22 +283,41 @@ def save_page(page: Page, db: sqlite3.Connection, source_mode: str = "open") -> 
 
 def retrieve(question: str, db: sqlite3.Connection, limit: int = 5) -> list[tuple[int, str, str, str, float]]:
     qterms = _terms(question)
-    rows = db.execute("""SELECT s.id,s.title,s.url,s.essence,
+    rows = db.execute("""SELECT s.id,s.title,s.url,s.body,
         COALESCE(AVG(f.usefulness),3.0),COUNT(f.id)
         FROM sources s LEFT JOIN feedback f ON f.source_id=s.id
-        GROUP BY s.id,s.title,s.url,s.essence""").fetchall()
+        GROUP BY s.id,s.title,s.url,s.body""").fetchall()
     ranked = []
-    for source_id, title, url, essence, average_usefulness, rating_count in rows:
-        terms = _terms(title + " " + essence)
+    for source_id, title, url, body, average_usefulness, rating_count in rows:
+        terms = _terms(title + " " + body)
         overlap = len(qterms & terms)
         if overlap:
-            relevance = overlap / max(1, len(qterms)) + overlap / max(1, len(terms))
+            relevance = overlap / max(1, len(qterms)) + 0.15 * overlap / max(1, len(terms) ** 0.5)
             # Small, confidence-weighted preference from saved ratings; never overrides text relevance.
             confidence = min(1.0, rating_count / 3.0)
             feedback_adjustment = 0.2 * ((average_usefulness - 3.0) / 2.0) * confidence
             score = relevance + feedback_adjustment
-            ranked.append((source_id, title, url, essence, score))
+            ranked.append((source_id, title, url, extract_relevant_passages(body, question), score))
     return sorted(ranked, key=lambda row: row[4], reverse=True)[:limit]
+
+
+def extract_relevant_passages(text: str, question: str, max_sentences: int = 2) -> str:
+    """Return the most question-relevant complete sentences from a saved page."""
+    qterms = _terms(question)
+    normalized = re.sub(r"\s+", " ", text).strip()
+    sentences = [sentence.strip() for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", normalized)]
+    ranked: list[tuple[float, int, str]] = []
+    for index, sentence in enumerate(sentences):
+        words = _terms(sentence)
+        matches = len(qterms & words)
+        looks_like_section_number = len(words) < 15 and re.search(r"\b\d+(?:\.\d+)+\.?$", sentence)
+        if matches and len(sentence) >= 35 and not sentence.rstrip().endswith(":") and not looks_like_section_number:
+            relevance = matches / max(1, len(qterms)) + 0.1 * matches / max(1, len(words) ** 0.5)
+            ranked.append((relevance, index, sentence))
+    if not ranked:
+        return extract_essence(text)
+    selected = sorted(ranked, key=lambda row: (-row[0], row[1]))[:max_sentences]
+    return " ".join(sentence for _, _, sentence in sorted(selected, key=lambda row: row[1]))
 
 
 def record_feedback(source_id: int, usefulness: int, note: str, db: sqlite3.Connection) -> None:

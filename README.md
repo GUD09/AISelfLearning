@@ -28,7 +28,7 @@ No third-party packages or API keys are required for this first version.
 python -m unittest discover -s tests -v
 ```
 
-These checks cover result parsing, domain matching, retrieval and feedback-based ranking, evaluation metrics, and source removal. They do not test live search-provider availability.
+These checks cover command workflows, result parsing, HTML extraction, domain and redirect rules, database migration, retrieval and feedback-based ranking, evaluation metrics, and source removal. They do not test live search-provider availability.
 
 ## Run
 
