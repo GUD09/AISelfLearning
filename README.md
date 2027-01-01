@@ -10,10 +10,10 @@ A local-first AI and software engineering research assistant. Version 1 will sup
 - Fetch a selected public HTTP(S) article and extract readable text.
 - Save page metadata and extracted passages in a local SQLite database.
 - Retrieve relevant passages with a transparent keyword scoring method and form a cited, extractive answer.
-- Record source usefulness ratings and review a summary to guide later retrieval improvements.
-- Keep a seven-day development journal in [`docs/web-learning-development-log.docx`](docs/web-learning-development-log.docx).
+- Record source usefulness ratings, review notes, and let repeated ratings gently influence retrieval ranking.
+- Keep one Word report per work day in `reports/dayN-report.docx`.
 
-This prototype does not update model weights. Its first learning loop is retrieval-based: it adds source-backed information to a local knowledge store. Any future changes to prompts, retrieval code, or model settings should be evaluated against a fixed question set before adoption.
+This version learns by adding source-backed information to a local knowledge store and making a small, confidence-weighted retrieval adjustment from repeated ratings. It does not update model weights. Future ranking changes should be evaluated against a fixed question set before adoption.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ No third-party packages or API keys are required for this first version.
 python -m unittest discover -s tests -v
 ```
 
-These checks cover result parsing, domain matching, retrieval, feedback, evaluation metrics, and source removal. They do not test live search-provider availability.
+These checks cover result parsing, domain matching, retrieval and feedback-based ranking, evaluation metrics, and source removal. They do not test live search-provider availability.
 
 ## Run
 
@@ -63,11 +63,11 @@ Use [`docs/review-checklist.md`](docs/review-checklist.md) to guide your first r
 - Search providers and sites can change their HTML, block automated requests, or require JavaScript. The initial HTML-only fetcher will not handle every site.
 - Keyword retrieval is deliberately simple. It is a working baseline, not a trained language model.
 - The approved-domain list controls pages ingested in approved mode; open mode remains available by design.
-- Feedback is stored for evaluation only; it does not automatically modify the ranking or model.
+- Repeated feedback makes a small, confidence-weighted adjustment to source ranking. It does not update model weights.
 - Retrieval evaluation needs a manually labeled JSONL file and saved source pages; no benchmark score is claimed until those are supplied.
 
 ## Project structure
 
 - `weblearner/`: command-line app and ingestion/retrieval logic
-- `docs/web-learning-development-log.docx`: planned daily work and actual work log
+- `reports/`: standalone daily Word reports
 - `data/`: generated local knowledge database (ignored by Git)

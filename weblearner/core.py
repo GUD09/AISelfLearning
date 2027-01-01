@@ -281,13 +281,20 @@ def save_page(page: Page, db: sqlite3.Connection, source_mode: str = "open") -> 
 
 def retrieve(question: str, db: sqlite3.Connection, limit: int = 5) -> list[tuple[int, str, str, str, float]]:
     qterms = _terms(question)
-    rows = db.execute("SELECT id,title,url,essence FROM sources").fetchall()
+    rows = db.execute("""SELECT s.id,s.title,s.url,s.essence,
+        COALESCE(AVG(f.usefulness),3.0),COUNT(f.id)
+        FROM sources s LEFT JOIN feedback f ON f.source_id=s.id
+        GROUP BY s.id,s.title,s.url,s.essence""").fetchall()
     ranked = []
-    for source_id, title, url, essence in rows:
+    for source_id, title, url, essence, average_usefulness, rating_count in rows:
         terms = _terms(title + " " + essence)
         overlap = len(qterms & terms)
         if overlap:
-            score = overlap / max(1, len(qterms)) + overlap / max(1, len(terms))
+            relevance = overlap / max(1, len(qterms)) + overlap / max(1, len(terms))
+            # Small, confidence-weighted preference from saved ratings; never overrides text relevance.
+            confidence = min(1.0, rating_count / 3.0)
+            feedback_adjustment = 0.2 * ((average_usefulness - 3.0) / 2.0) * confidence
+            score = relevance + feedback_adjustment
             ranked.append((source_id, title, url, essence, score))
     return sorted(ranked, key=lambda row: row[4], reverse=True)[:limit]
 

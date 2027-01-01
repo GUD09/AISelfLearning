@@ -10,7 +10,7 @@ Build a local assistant for AI and software engineering research. It should coll
 - Fetch public HTML pages, extract readable text, and save an extractive essence.
 - Keep pages, source metadata, approved domains, and ratings in a local SQLite file.
 - Retrieve relevant saved material for a question and show source IDs and URLs.
-- Let the user rate a source and inspect a small summary of feedback.
+- Let the user rate a source, inspect feedback notes, and gently adjust ranking from repeated ratings.
 - Evaluate retrieval against a fixed, manually labeled question set.
 - Explain setup and results in beginner-friendly documentation.
 
@@ -20,11 +20,12 @@ Build a local assistant for AI and software engineering research. It should coll
 - [x] Open and approved-domain search and ingestion modes exist.
 - [x] Retrieved passages show their source IDs and URLs.
 - [x] Local source feedback, source removal, and status summary exist.
+- [x] Repeated source feedback can gently influence retrieval ranking.
 - [x] Evaluation command reports Recall@k and MRR@k from labeled JSONL.
+- [x] Decide Version 1 is a command-line app; consider a graphical interface after user review.
+- [x] Document setup and run commands; manually verify search from the repository checkout.
 - [ ] Build a question set from saved sources and record a retrieval baseline.
 - [ ] Review answer quality and source attribution with the user.
-- [ ] Decide whether a local graphical interface is needed for Version 1.
-- [ ] Document a release procedure and confirm setup on a clean checkout.
 
 ## Out of scope for Version 1
 

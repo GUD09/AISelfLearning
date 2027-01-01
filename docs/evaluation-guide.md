@@ -2,13 +2,13 @@
 
 The `evaluate` command compares the current retrieval order against questions where you have manually identified relevant saved source URLs. It does not use an AI judge or change the app.
 
-Create `eval/questions.jsonl`, with one JSON object per line:
+Copy `eval/questions.example.jsonl` to `eval/questions.jsonl`, then adjust the question and relevant URL to match sources you have saved. The example contains one JSON object:
 
 ```json
 {"question":"How do Python lists work?","relevant_urls":["https://docs.python.org/3/tutorial/introduction.html"]}
 ```
 
-Only include URLs already saved with `python -m weblearner add`. You can include more than one relevant URL for a question. URL matching ignores a trailing slash.
+Only include URLs already saved with `python -m weblearner add`. The example points to the Python tutorial's data-structures page; add that page before running the example evaluation. You can include more than one relevant URL for a question. URL matching ignores a trailing slash.
 
 Run:
 

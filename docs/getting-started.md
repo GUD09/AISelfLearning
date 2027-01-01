@@ -58,6 +58,7 @@ python -m weblearner add --mode approved https://docs.python.org/3/tutorial/
 
 - **Knowledge store:** the local SQLite database containing saved pages and feedback.
 - **Retrieval:** choosing saved sources whose words overlap with a question. It is the current answer baseline.
+- **Feedback adjustment:** repeated ratings can slightly move a source up or down among text-relevant results. This changes retrieval preferences, not model weights.
 - **Approved-domain mode:** search and ingest only pages from domains you added to the local allowlist.
 - **Evaluation set:** a fixed list of questions and the URLs that should answer them. It helps compare retrieval changes fairly.
 - **Recall@k:** for how many questions at least one relevant source appeared in the first k results.

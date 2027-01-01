@@ -78,6 +78,19 @@ class KnowledgeStoreTests(unittest.TestCase):
         self.assertEqual(summary[0][0], self.source_id)
         self.assertEqual(summary[0][2], 1)
 
+    def test_repeated_positive_feedback_can_raise_source_rank(self):
+        second_page = Page(
+            "https://example.net/python-lists",
+            "Python lists",
+            self.page.text,
+        )
+        second_id, _ = save_page(second_page, self.db, "open")
+        for _ in range(3):
+            record_feedback(self.source_id, 5, "Useful", self.db)
+            record_feedback(second_id, 1, "Not useful", self.db)
+        hits = retrieve("Python lists", self.db)
+        self.assertEqual(hits[0][0], self.source_id)
+
     def test_evaluation_scores_a_relevant_top_result(self):
         dataset = Path(self.temp_dir.name) / "questions.jsonl"
         dataset.write_text(
